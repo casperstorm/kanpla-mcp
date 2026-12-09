@@ -21,7 +21,7 @@
 //! and, from `load/orderHistory`:
 //!
 //! ```text
-//! orders[] { dateSeconds, moduleId, displayName, deleted }
+//! orders[] { dateSeconds, moduleId, displayName, deleted, isRefunded }
 //!   .orderLines[] { name, category, amount, options { key: { name, amount } } }
 //! ```
 //!
@@ -114,6 +114,7 @@ pub struct Order {
     pub module_id: Lenient<String>,
     pub display_name: Lenient<String>,
     pub deleted: Lenient<bool>,
+    pub is_refunded: Lenient<bool>,
     pub order_lines: Lenient<Vec<Lenient<OrderLine>>>,
 }
 

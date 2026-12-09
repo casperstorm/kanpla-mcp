@@ -15,6 +15,8 @@ pub struct Order {
     pub module: Module,
     /// The display name of the person the order is for, as Kanpla shows it.
     pub ordered_for: String,
+    /// Kanpla's own refund flag, passed through unchanged.
+    pub refunded: bool,
     pub lines: Vec<OrderLine>,
 }
 
@@ -99,6 +101,7 @@ pub fn orders(
                 weekday: date.weekday(),
                 module: describe(order.module_id.get()?),
                 ordered_for: order.display_name.get().cloned().unwrap_or_default(),
+                refunded: order.is_refunded.copied() == Some(true),
                 lines,
             })
         })
@@ -201,6 +204,7 @@ mod tests {
         let order = &orders[0];
         assert_eq!(order.weekday, Weekday::Friday);
         assert_eq!(order.ordered_for, "Sam T.");
+        assert!(order.refunded);
         assert_eq!(order.module.name, "MOD-SHOP");
 
         let bun = &order.lines[0];

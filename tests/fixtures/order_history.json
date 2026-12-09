@@ -17,6 +17,7 @@
       "id": "order-1",
       "dateSeconds": 1792108800,
       "moduleId": "mod-shop",
+      "isRefunded": true,
       "childId": "child-1",
       "userId": "user-1",
       "displayName": "Sam T.",

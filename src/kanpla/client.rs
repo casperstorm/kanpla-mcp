@@ -250,6 +250,11 @@ fn describe(frontend: &wire::Frontend, module_id: &str) -> Module {
 ///
 /// The site and partner ids appear under both `child` and `school`; either
 /// place will do.
+///
+/// The app only ever asks for whole months, so how the backend treats the
+/// two ends of a short range is unknown. The request therefore covers a day
+/// more on each side, and [`orders::orders`] keeps the days that were asked
+/// for.
 fn order_query(
     frontend: &wire::Frontend,
     module_ids: &[String],
@@ -272,8 +277,8 @@ fn order_query(
     let group_name = child.and_then(|child| child.group_name.get());
 
     Ok(json!({
-        "fromDate": range.first().to_string(),
-        "toDate": range.last().to_string(),
+        "fromDate": range.first().previous().to_string(),
+        "toDate": range.last().next().to_string(),
         "moduleIds": module_ids,
         "schoolId": school_id,
         "partnerId": partner_id,
@@ -360,8 +365,8 @@ mod tests {
         assert_eq!(
             query,
             json!({
-                "fromDate": "2026-12-01",
-                "toDate": "2026-12-31",
+                "fromDate": "2026-11-30",
+                "toDate": "2027-01-01",
                 "moduleIds": ["a"],
                 "schoolId": "site-1",
                 "partnerId": "partner-1",

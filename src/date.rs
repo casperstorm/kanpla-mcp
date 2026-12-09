@@ -62,6 +62,20 @@ impl Date {
         Self::from_unix_seconds(unix.saturating_add(copenhagen_utc_offset(unix)))
     }
 
+    /// The day before this one.
+    pub fn previous(self) -> Self {
+        Self {
+            days_since_epoch: self.days_since_epoch - 1,
+        }
+    }
+
+    /// The day after this one.
+    pub fn next(self) -> Self {
+        Self {
+            days_since_epoch: self.days_since_epoch + 1,
+        }
+    }
+
     pub fn ymd(self) -> (i32, u32, u32) {
         civil_from_days(self.days_since_epoch)
     }

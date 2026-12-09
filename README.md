@@ -116,6 +116,7 @@ What is ordered on the account for one day or a range of up to 31 days.
       "weekday": "Friday",
       "module": { "module_id": "mod-shop", "name": "Kiosk", "kind": "mealplan", "flow": null },
       "ordered_for": "Sam T.",
+      "refunded": false,
       "lines": [
         {
           "name": "Bun",
@@ -131,9 +132,9 @@ What is ordered on the account for one day or a range of up to 31 days.
 
 There is one entry per day, module and person; a day with no entry has no order. Deleted orders and orders with no items are left out. Lines are passed through as Kanpla records them, so a subscription's "nothing today" choice shows up as a line if Kanpla stores it as one.
 
-The answer contains the **display name** of the person each order is for, and the agent's model sees it. Ids, full names, prices and payment details are not returned.
+The answer contains the **display name** of the person each order is for, and the agent's model sees it. Person and order ids, full names, prices and payment details are not returned. `refunded` is Kanpla's own flag, passed through.
 
-The server asks about the modules the Kanpla app itself asks about: those the app shows you, minus home screens and menu previews.
+The server asks about the modules the Kanpla app itself asks about: those the app shows you, minus home screens and menu previews. It has only been tried on an account with one person; whether orders for several people on one account all come back is unverified.
 
 ## Security
 
