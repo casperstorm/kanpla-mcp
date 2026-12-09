@@ -1,0 +1,67 @@
+{
+  "orders": [
+    {
+      "id": "order-2",
+      "dateSeconds": 1792368000,
+      "moduleId": "mod-milk",
+      "childId": "child-1",
+      "userId": "user-1",
+      "displayName": "Sam T.",
+      "fullName": "Samantha Test",
+      "deleted": false,
+      "orderLines": [
+        { "amount": 1, "name": "No milk", "category": "No milk", "unitPrice": 0, "options": {} }
+      ]
+    },
+    {
+      "id": "order-1",
+      "dateSeconds": 1792108800,
+      "moduleId": "mod-shop",
+      "childId": "child-1",
+      "userId": "user-1",
+      "displayName": "Sam T.",
+      "fullName": "Samantha Test",
+      "deleted": false,
+      "orderLines": [
+        {
+          "amount": 2,
+          "name": "Bun",
+          "category": "Snacks",
+          "unitPrice": 480,
+          "options": {
+            "100": { "name": "Butter", "amount": 1, "unitExtraPrice": 160 },
+            "200": { "name": "Cheese", "amount": 1, "unitExtraPrice": 240 },
+            "300": "not an option"
+          }
+        },
+        { "amount": 1, "name": "Yoghurt", "category": "Snacks", "unitPrice": 960 },
+        { "amount": 1, "name": "" },
+        "not a line"
+      ]
+    },
+    {
+      "id": "subscription-placeholder",
+      "dateSeconds": 1792195200,
+      "moduleId": "mod-milk",
+      "displayName": "Sam T.",
+      "deleted": false,
+      "orderLines": []
+    },
+    {
+      "id": "deleted",
+      "dateSeconds": 1792108800,
+      "moduleId": "mod-shop",
+      "displayName": "Sam T.",
+      "deleted": true,
+      "orderLines": [{ "amount": 1, "name": "Crisps" }]
+    },
+    {
+      "id": "outside-the-range",
+      "dateSeconds": 1793000000,
+      "moduleId": "mod-shop",
+      "displayName": "Sam T.",
+      "orderLines": [{ "amount": 1, "name": "Crisps" }]
+    },
+    "not an order"
+  ]
+}

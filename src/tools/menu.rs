@@ -5,7 +5,7 @@ use rmcp::{Json, tool, tool_router};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
-use crate::date::{Date, DateRange, DateRangeError};
+use crate::date::{Date, DateRange};
 use crate::kanpla::ModuleMenu;
 use crate::server::KanplaServer;
 
@@ -27,17 +27,7 @@ pub struct GetMenuArgs {
 
 impl GetMenuArgs {
     fn range(&self, today: Date) -> Result<DateRange, String> {
-        let first = self.date.unwrap_or(today);
-        let Some(last) = self.until else {
-            return Ok(DateRange::single(first));
-        };
-        DateRange::new(first, last).map_err(|error| match error {
-            DateRangeError::EndsBeforeStart => format!("until ({last}) is before date ({first})"),
-            DateRangeError::TooLong => format!(
-                "the range {first} to {last} is longer than {} days",
-                DateRange::MAX_DAYS
-            ),
-        })
+        super::date_range(self.date, self.until, today)
     }
 }
 

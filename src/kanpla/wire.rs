@@ -1,7 +1,8 @@
-//! Serde types for the `load/frontend` response.
+//! Serde types for the `load/frontend` and `load/orderHistory` responses.
 //!
-//! The endpoint is internal and undocumented, so parsing is forgiving: only
-//! the outermost shape (an object whose `offers` is an object) is required.
+//! The endpoints are internal and undocumented, so parsing is forgiving: only
+//! the outermost shape (an object whose `offers` is an object, or whose
+//! `orders` is an array) is required.
 //! Everything below is wrapped in [`Lenient`], so one unexpected value costs
 //! us that field, item or module, not the whole response.
 //!
@@ -13,6 +14,15 @@
 //!     .menu { name, description, allergens { code: bool }, nutrition }
 //! allModules[] { id, name, type, flow }   every module of the site
 //! modules[]    { id | moduleId, name }    the modules the app shows the user
+//! child  { groupName, schoolId, partnerId }   the person orders are placed for
+//! school { id, partnerId }
+//! ```
+//!
+//! and, from `load/orderHistory`:
+//!
+//! ```text
+//! orders[] { dateSeconds, moduleId, displayName, deleted }
+//!   .orderLines[] { name, category, amount, options { key: { name, amount } } }
 //! ```
 //!
 //! An item is one of two things, and nothing in the payload says which:
@@ -67,6 +77,60 @@ pub struct Frontend {
     pub offers: BTreeMap<String, Lenient<Offer>>,
     pub all_modules: Lenient<Vec<Lenient<Module>>>,
     pub modules: Lenient<Vec<Lenient<Module>>>,
+    pub child: Lenient<Child>,
+    pub school: Lenient<School>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Child {
+    pub group_name: Lenient<String>,
+    pub school_id: Lenient<String>,
+    pub partner_id: Lenient<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct School {
+    pub id: Lenient<String>,
+    pub partner_id: Lenient<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct OrderHistory {
+    pub orders: Vec<Lenient<Order>>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+#[expect(
+    clippy::struct_field_names,
+    reason = "the fields are named after Kanpla's"
+)]
+pub struct Order {
+    /// The UTC midnight of the day the order is for.
+    pub date_seconds: Lenient<i64>,
+    pub module_id: Lenient<String>,
+    pub display_name: Lenient<String>,
+    pub deleted: Lenient<bool>,
+    pub order_lines: Lenient<Vec<Lenient<OrderLine>>>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct OrderLine {
+    pub name: Lenient<String>,
+    pub category: Lenient<String>,
+    pub amount: Lenient<f64>,
+    pub options: Lenient<BTreeMap<String, Lenient<OrderOption>>>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct OrderOption {
+    pub name: Lenient<String>,
+    pub amount: Lenient<f64>,
 }
 
 #[derive(Debug, Default, Deserialize)]

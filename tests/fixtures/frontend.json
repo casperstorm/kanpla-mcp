@@ -1,9 +1,14 @@
 {
   "modules": [
-    { "id": "mod-hq", "name": "HQ Canteen" },
+    { "id": "mod-hq", "name": "HQ Canteen", "type": "flex", "flow": "menuPreview" },
     { "moduleId": "mod-cafe", "name": "Café" },
-    { "id": 17, "name": "ignored: id is not a string" }
+    { "id": 17, "name": "ignored: id is not a string" },
+    { "id": "mod-home", "name": "Home", "type": "homescreen" },
+    { "id": "mod-milk", "name": "Milk", "type": "flex", "flow": "lunchOrdering" },
+    { "id": "mod-till", "name": "Till", "type": "pos" }
   ],
+  "child": { "groupName": "7A", "schoolId": "site-1", "partnerId": "partner-1" },
+  "school": { "id": "site-1", "partnerId": "partner-1" },
   "allModules": [
     { "id": "mod-shop", "name": "Kiosk", "type": "mealplan" },
     { "id": "mod-hq", "name": "HQ Canteen", "type": "flex", "flow": "menuPreview" },

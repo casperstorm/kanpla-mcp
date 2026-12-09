@@ -77,7 +77,7 @@ fn lists_only_read_only_tools() {
         .iter()
         .map(|tool| tool["name"].as_str().unwrap())
         .collect();
-    assert_eq!(names, ["get_menu", "list_modules"]);
+    assert_eq!(names, ["get_menu", "get_orders", "list_modules"]);
     for tool in tools {
         assert_eq!(tool["annotations"]["readOnlyHint"], true, "{tool}");
         assert_eq!(tool["inputSchema"]["type"], "object", "{tool}");
@@ -91,6 +91,7 @@ fn reports_missing_configuration_as_a_tool_error() {
     let responses = exchange(&[
         call(1, "list_modules", &json!({})),
         call(2, "get_menu", &json!({})),
+        call(3, "get_orders", &json!({})),
     ]);
     for response in &responses {
         let text = error_text(response);

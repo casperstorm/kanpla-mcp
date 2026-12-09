@@ -234,6 +234,18 @@ pub enum DateRangeError {
 }
 
 impl DateRange {
+    pub fn first(self) -> Date {
+        self.first
+    }
+
+    pub fn last(self) -> Date {
+        self.last
+    }
+
+    pub fn contains(self, date: Date) -> bool {
+        (self.first..=self.last).contains(&date)
+    }
+
     /// The longest range a single request may cover.
     pub const MAX_DAYS: i64 = 31;
 

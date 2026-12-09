@@ -15,6 +15,7 @@ pub enum Operation {
     SignIn,
     RefreshToken,
     LoadFrontend,
+    LoadOrders,
 }
 
 impl fmt::Display for Operation {
@@ -23,6 +24,7 @@ impl fmt::Display for Operation {
             Self::SignIn => "Kanpla sign-in",
             Self::RefreshToken => "Kanpla token refresh",
             Self::LoadFrontend => "loading Kanpla data",
+            Self::LoadOrders => "loading Kanpla orders",
         })
     }
 }
@@ -49,6 +51,8 @@ pub enum Error {
         during: Operation,
         source: serde_json::Error,
     },
+    /// The account data lacks something a request needs.
+    MissingAccountDetail { detail: &'static str },
     /// No module was given and none could be chosen automatically.
     NoModuleSelected { available: Vec<Module> },
     /// The requested module is not among the account's modules.
@@ -93,6 +97,10 @@ impl fmt::Display for Error {
                 "{during} failed: unexpected response format (line {}, column {})",
                 source.line(),
                 source.column()
+            ),
+            Self::MissingAccountDetail { detail } => write!(
+                f,
+                "Kanpla's account data does not include {detail}, which this request needs"
             ),
             Self::NoModuleSelected { available } => {
                 f.write_str("no module selected; pass module_id or set KANPLA_MODULE_ID. ")?;

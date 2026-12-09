@@ -1,8 +1,8 @@
 # kanpla-mcp
 
-An unofficial, **read-only** [Model Context Protocol](https://modelcontextprotocol.io) server that lets an agent read your Kanpla canteen menu: dishes, allergens, portion sizes and nutrition.
+An unofficial, **read-only** [Model Context Protocol](https://modelcontextprotocol.io) server that lets an agent read your Kanpla canteen menu (dishes, allergens, portion sizes and nutrition) and the orders already placed on the account.
 
-It signs in the way the `app.kanpla.io` web app does (Firebase), then reads the same internal endpoint the app loads its menus from. Your credentials stay in the server process; the agent only sees tool results.
+It signs in the way the `app.kanpla.io` web app does (Firebase), then reads the same internal endpoints the app loads its menus and orders from. Your credentials stay in the server process; the agent only sees tool results.
 
 > **Disclaimer.** This uses an undocumented internal Kanpla API, not an official one. It can break without notice and is not endorsed by Kanpla. Use it for your own account only.
 
@@ -52,7 +52,7 @@ The server starts even when the configuration is incomplete. It then answers eve
 
 ## Tools
 
-Both tools are read-only and return structured JSON.
+All tools are read-only and return structured JSON.
 
 ### `list_modules`
 
@@ -99,9 +99,45 @@ The list covers every module Kanpla sends offers for, which can include ones the
 
 A day with no dishes means the canteen is closed or has not published a menu. A shop module lists every product on sale each day, so a long range is a long answer. `nutrition` is `null` when none was published, and `per_portion` is `null` when the portion size is unknown.
 
+### `get_orders`
+
+What is ordered on the account for one day or a range of up to 31 days.
+
+| Argument | Description |
+| --- | --- |
+| `date` | First day, `YYYY-MM-DD`. Defaults to today in Danish time. |
+| `until` | Last day, inclusive. Defaults to `date`. |
+
+```json
+{
+  "orders": [
+    {
+      "date": "2026-10-16",
+      "weekday": "Friday",
+      "module": { "module_id": "mod-shop", "name": "Kiosk", "kind": "mealplan", "flow": null },
+      "ordered_for": "Sam T.",
+      "lines": [
+        {
+          "name": "Bun",
+          "category": "Snacks",
+          "quantity": 2.0,
+          "options": [{ "name": "Butter", "quantity": 1.0 }]
+        }
+      ]
+    }
+  ]
+}
+```
+
+There is one entry per day, module and person; a day with no entry has no order. Deleted orders and orders with no items are left out. Lines are passed through as Kanpla records them, so a subscription's "nothing today" choice shows up as a line if Kanpla stores it as one.
+
+The answer contains the **display name** of the person each order is for, and the agent's model sees it. Ids, full names, prices and payment details are not returned.
+
+The server asks about the modules the Kanpla app itself asks about: those the app shows you, minus home screens and menu previews.
+
 ## Security
 
-- **Read-only by construction.** The Kanpla client has no general request method, only the two queries the tools use. Ordering and payments are out of scope.
+- **Read-only by construction.** The Kanpla client has no general request method, only the queries the tools use. Placing or changing orders and payments are out of scope.
 - **Secrets stay put.** The password, API key and tokens live in a type that cannot be printed, logged or serialised. Tokens are held in memory only.
 - **Nothing sensitive in URLs.** The Firebase key travels in a header.
 - **HTTPS only**, with redirects disabled so the session token cannot be forwarded to another host.

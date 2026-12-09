@@ -1,5 +1,5 @@
-//! The Kanpla backend: Firebase authentication plus the one internal endpoint
-//! the web app uses to load menus.
+//! The Kanpla backend: Firebase authentication plus the internal endpoints
+//! the web app uses to load menus and orders.
 //!
 //! Everything here is read-only by construction. [`Client`] exposes no generic
 //! request method, only the queries below, so adding a capability means adding
