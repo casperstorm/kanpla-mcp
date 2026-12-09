@@ -11,6 +11,7 @@ use tokio::sync::Mutex;
 use super::auth::{self, Session};
 use super::http::{decode, read_body, send};
 use super::wire;
+use crate::account::{self, Account};
 use crate::config::Config;
 use crate::date::DateRange;
 use crate::error::{Error, Operation};
@@ -78,6 +79,11 @@ impl Client {
             config,
             session: Mutex::new(None),
         })
+    }
+
+    /// The account's balance and the people it covers.
+    pub async fn account(&self) -> Result<Account, Error> {
+        Ok(account::account(&self.load_frontend().await?))
     }
 
     /// The modules available to the account.

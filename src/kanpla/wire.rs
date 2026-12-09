@@ -14,7 +14,10 @@
 //!     .menu { name, description, allergens { code: bool }, nutrition }
 //! allModules[] { id, name, type, flow }   every module of the site
 //! modules[]    { id | moduleId, name }    the modules the app shows the user
-//! child  { groupName, schoolId, partnerId }   the person orders are placed for
+//! user   { balances { currency: hundredths } }
+//! child  { displayName, groupName, school_name, schoolId, partnerId }
+//!                                          the person the app has selected
+//! children[]                               everyone on the account, same shape
 //! school { id, partnerId }
 //! ```
 //!
@@ -78,13 +81,26 @@ pub struct Frontend {
     pub all_modules: Lenient<Vec<Lenient<Module>>>,
     pub modules: Lenient<Vec<Lenient<Module>>>,
     pub child: Lenient<Child>,
+    pub children: Lenient<Vec<Lenient<Child>>>,
     pub school: Lenient<School>,
+    pub user: Lenient<User>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct User {
+    /// Hundredths of the currency unit, by ISO 4217 code.
+    pub balances: Lenient<BTreeMap<String, Lenient<i64>>>,
 }
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Child {
+    pub display_name: Lenient<String>,
     pub group_name: Lenient<String>,
+    // The one field Kanpla spells in snake case.
+    #[serde(rename = "school_name")]
+    pub school_name: Lenient<String>,
     pub school_id: Lenient<String>,
     pub partner_id: Lenient<String>,
 }

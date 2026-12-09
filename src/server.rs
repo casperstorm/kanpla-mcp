@@ -49,7 +49,8 @@ impl KanplaServer {
     router = self.tools,
     name = "kanpla-mcp",
     instructions = "Read-only access to a Kanpla account: the canteen menu (dishes, allergens, \
-                    portion sizes and nutrition) and the orders already placed. Nothing can be \
+                    portion sizes and nutrition) the orders already placed, and the \
+                    account balance. Nothing can be \
                     ordered or changed."
 )]
 impl ServerHandler for KanplaServer {}

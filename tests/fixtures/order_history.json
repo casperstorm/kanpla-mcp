@@ -28,14 +28,14 @@
           "amount": 2,
           "name": "Bun",
           "category": "Snacks",
-          "unitPrice": 480,
+          "unitPrice": 500,
           "options": {
-            "100": { "name": "Butter", "amount": 1, "unitExtraPrice": 160 },
-            "200": { "name": "Cheese", "amount": 1, "unitExtraPrice": 240 },
+            "100": { "name": "Butter", "amount": 1, "unitExtraPrice": 100 },
+            "200": { "name": "Cheese", "amount": 1, "unitExtraPrice": 200 },
             "300": "not an option"
           }
         },
-        { "amount": 1, "name": "Yoghurt", "category": "Snacks", "unitPrice": 960 },
+        { "amount": 1, "name": "Yoghurt", "category": "Snacks", "unitPrice": 900 },
         { "amount": 1, "name": "" },
         "not a line"
       ]

@@ -8,6 +8,7 @@
 //! a published schema, and the `String` becomes a tool error the model can
 //! read and act on.
 
+mod account;
 mod menu;
 mod modules;
 mod orders;
@@ -18,7 +19,10 @@ use crate::date::{Date, DateRange, DateRangeError};
 use crate::server::KanplaServer;
 
 pub fn router() -> ToolRouter<KanplaServer> {
-    KanplaServer::modules_router() + KanplaServer::menu_router() + KanplaServer::orders_router()
+    KanplaServer::modules_router()
+        + KanplaServer::menu_router()
+        + KanplaServer::orders_router()
+        + KanplaServer::account_router()
 }
 
 /// The range a tool's `date` and `until` arguments describe: one day, by

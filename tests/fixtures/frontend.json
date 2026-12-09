@@ -7,7 +7,33 @@
     { "id": "mod-milk", "name": "Milk", "type": "flex", "flow": "lunchOrdering" },
     { "id": "mod-till", "name": "Till", "type": "pos" }
   ],
-  "child": { "groupName": "7A", "schoolId": "site-1", "partnerId": "partner-1" },
+  "user": {
+    "id": "user-1",
+    "email": "parent@example.com",
+    "balance": 0,
+    "balances": { "DKK": 12345, "EUR": "not a number" }
+  },
+  "child": {
+    "id": "child-1",
+    "displayName": "Sam T.",
+    "name": "Samantha Test",
+    "groupName": "7A",
+    "school_name": "Test School",
+    "schoolId": "site-1",
+    "partnerId": "partner-1"
+  },
+  "children": [
+    {
+      "id": "child-1",
+      "displayName": "Sam T.",
+      "name": "Samantha Test",
+      "groupName": "7A",
+      "school_name": "Test School"
+    },
+    { "id": "child-2", "displayName": "Alex T.", "groupName": "" },
+    { "id": "child-3" },
+    "not a person"
+  ],
   "school": { "id": "site-1", "partnerId": "partner-1" },
   "allModules": [
     { "id": "mod-shop", "name": "Kiosk", "type": "mealplan" },

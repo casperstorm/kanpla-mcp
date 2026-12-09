@@ -1,6 +1,6 @@
 # kanpla-mcp
 
-An unofficial, **read-only** [Model Context Protocol](https://modelcontextprotocol.io) server that lets an agent read your Kanpla canteen menu (dishes, allergens, portion sizes and nutrition) and the orders already placed on the account.
+An unofficial, **read-only** [Model Context Protocol](https://modelcontextprotocol.io) server that lets an agent read your Kanpla canteen menu (dishes, allergens, portion sizes and nutrition) the orders already placed, and the account balance.
 
 It signs in the way the `app.kanpla.io` web app does (Firebase), then reads the same internal endpoints the app loads its menus and orders from. Your credentials stay in the server process; the agent only sees tool results.
 
@@ -135,6 +135,19 @@ There is one entry per day, module and person; a day with no entry has no order.
 The answer contains the **display name** of the person each order is for, and the agent's model sees it. Person and order ids, full names, prices and payment details are not returned. `refunded` is Kanpla's own flag, passed through.
 
 The server asks about the modules the Kanpla app itself asks about: those the app shows you, minus home screens and menu previews. It has only been tried on an account with one person; whether orders for several people on one account all come back is unverified.
+
+### `get_account`
+
+The balance and who the account covers. No arguments.
+
+```json
+{
+  "balances": [{ "currency": "DKK", "amount": "123.45" }],
+  "people": [{ "display_name": "Sam T.", "group": "7A", "site": "Test School" }]
+}
+```
+
+Kanpla sends money in hundredths of the currency unit (`12345`), and the tool returns it as a decimal. This has only been seen for DKK. Like `get_orders`, the answer contains display names, plus each person's group and site, and the agent's model sees them. Email, ids, full names, cards and allergy settings are not returned.
 
 ## Security
 

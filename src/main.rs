@@ -5,10 +5,11 @@
 //! - [`tools`]: one file per group of MCP tools.
 //! - [`server`]: the MCP server the tools are registered on.
 //! - [`kanpla`]: authentication and the Kanpla HTTP client.
-//! - [`menu`], [`orders`], [`date`]: pure mapping from Kanpla's payloads to
-//!   menus and orders.
+//! - [`menu`], [`orders`], [`account`], [`date`]: pure mapping from Kanpla's
+//!   payloads to menus, orders and the account summary.
 //! - [`config`], [`secret`], [`error`]: shared foundations.
 
+mod account;
 mod config;
 mod date;
 mod error;
