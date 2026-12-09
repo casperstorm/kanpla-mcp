@@ -8,11 +8,10 @@
 //! ```text
 //! offers[moduleId].items[]
 //!   .name, .category, .description, .allergens, .nutrition
-//!   .days[<0 = Monday … 6 = Sunday>].disabled
 //!   .dates[<unix seconds>]            keyed by the day's UTC midnight
 //!     .available
 //!     .menu { name, description, allergens { code: bool }, nutrition }
-//! allModules[] { id, name, type, flow }   every module of the school
+//! allModules[] { id, name, type, flow }   every module of the site
 //! modules[]    { id | moduleId, name }    the modules the app shows the user
 //! ```
 //!
@@ -23,8 +22,8 @@
 //! - a *product* such as a sandwich, sold as itself on every day it is
 //!   available, whose `dates` never carry a `menu`.
 //!
-//! `offers` has an entry for modules that `modules` leaves out (those meant
-//! for other year groups), so names are looked up in `allModules` first.
+//! `offers` can have an entry for a module that `modules` leaves out, so names
+//! are looked up in `allModules` first.
 
 use std::collections::BTreeMap;
 
@@ -86,10 +85,8 @@ pub struct Module {
     pub id: Lenient<String>,
     pub module_id: Lenient<String>,
     pub name: Lenient<String>,
-    /// Such as "mealplan", "flex" or "homescreen".
     #[serde(rename = "type")]
     pub kind: Lenient<String>,
-    /// Such as "menuPreview" or "lunchOrdering".
     pub flow: Lenient<String>,
 }
 
@@ -102,19 +99,11 @@ pub struct Item {
     pub description: Lenient<String>,
     pub allergens: Lenient<Allergens>,
     pub nutrition: Lenient<Nutrition>,
-    /// Keyed by day of the week, "0" for Monday to "6" for Sunday.
-    pub days: Lenient<BTreeMap<String, Lenient<Day>>>,
     pub dates: Lenient<BTreeMap<String, Lenient<DateEntry>>>,
 }
 
 /// Allergen code → present. Codes containing `:` are sub-classifications.
 pub type Allergens = BTreeMap<String, Lenient<bool>>;
-
-#[derive(Debug, Default, Deserialize)]
-#[serde(default)]
-pub struct Day {
-    pub disabled: Lenient<bool>,
-}
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]

@@ -8,7 +8,7 @@ use serde::Serialize;
 use crate::date::{Date, DateRange, Weekday};
 use crate::kanpla::wire;
 
-/// What is on offer on one day. Empty on closed days.
+/// What is on offer on one day.
 #[derive(Debug, PartialEq, Serialize, JsonSchema)]
 pub struct DayMenu {
     pub date: Date,
@@ -83,7 +83,7 @@ pub fn day_menus(items: &[wire::Lenient<wire::Item>], range: DateRange) -> Vec<D
                 continue;
             }
             let dish = if is_product {
-                product(item, date.weekday())
+                product(item)
             } else {
                 entry.menu.get().and_then(|menu| planned_dish(item, menu))
             };
@@ -121,11 +121,8 @@ fn planned_dish(slot: &wire::Item, menu: &wire::Menu) -> Option<Dish> {
     })
 }
 
-/// A product as it is sold on `weekday`, if it is sold then.
-fn product(product: &wire::Item, weekday: Weekday) -> Option<Dish> {
-    if !is_sold_on(product, weekday) {
-        return None;
-    }
+/// A product, described by its own fields.
+fn product(product: &wire::Item) -> Option<Dish> {
     let name = product.name.get().filter(|name| !name.is_empty())?;
 
     let facts = product.nutrition.get();
@@ -141,31 +138,6 @@ fn product(product: &wire::Item, weekday: Weekday) -> Option<Dish> {
         portion_grams,
         nutrition: facts.and_then(|facts| nutrition(facts, portion_grams)),
     })
-}
-
-/// Whether the product's weekly schedule includes `weekday`.
-///
-/// Kanpla marks products available on Saturdays and Sundays even at schools
-/// that are closed then, so a weekend counts only when the schedule names it.
-fn is_sold_on(product: &wire::Item, weekday: Weekday) -> bool {
-    let (key, is_weekend) = match weekday {
-        Weekday::Monday => ("0", false),
-        Weekday::Tuesday => ("1", false),
-        Weekday::Wednesday => ("2", false),
-        Weekday::Thursday => ("3", false),
-        Weekday::Friday => ("4", false),
-        Weekday::Saturday => ("5", true),
-        Weekday::Sunday => ("6", true),
-    };
-    let scheduled = product
-        .days
-        .get()
-        .and_then(|days| days.get(key))
-        .and_then(wire::Lenient::get);
-    match scheduled {
-        Some(day) => day.disabled.copied() != Some(true),
-        None => !is_weekend,
-    }
 }
 
 /// Top-level allergen codes that are flagged present, in alphabetical order.
@@ -337,19 +309,18 @@ mod tests {
     }
 
     #[test]
-    fn lists_products_on_the_days_they_are_sold() {
+    fn lists_products_on_the_days_they_are_available() {
         // Friday to Monday.
         let days = menus_of("mod-shop", "2026-10-16", "2026-10-19");
         let per_day: Vec<Vec<&str>> = days.iter().map(names).collect();
         assert_eq!(
             per_day,
             [
-                // The bun's schedule disables Friday; the crisps are sold out.
+                // The crisps are marked unavailable.
                 vec!["Chicken sandwich"],
-                // Flagged available, but only the stall is scheduled.
-                vec!["Weekend stall"],
-                vec![],
-                vec!["Chicken sandwich", "Monday bun"],
+                vec!["Chicken sandwich", "Bun"],
+                vec!["Chicken sandwich"],
+                vec!["Chicken sandwich", "Bun"],
             ]
         );
     }

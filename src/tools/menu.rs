@@ -19,9 +19,8 @@ pub struct GetMenuArgs {
     )]
     until: Option<Date>,
     #[schemars(
-        description = "Module to read. Defaults to KANPLA_MODULE_ID, then to the \
-                              account's only module or its only menu-preview module. Use \
-                              `list_modules` to find ids."
+        description = "Module to read. Defaults to KANPLA_MODULE_ID, or to the \
+                              account's only module. Use `list_modules` to find ids."
     )]
     module_id: Option<String>,
 }

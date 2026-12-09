@@ -14,9 +14,8 @@ pub struct ModuleList {
 impl KanplaServer {
     #[tool(
         description = "Lists the modules (canteens, shops and other sections) of the Kanpla \
-                       account's school, with the `module_id` that `get_menu` accepts. `kind` \
-                       and `flow` hint at what a module holds: flow `menuPreview` is the planned \
-                       daily menu, and kind `mealplan` is a shop of products.",
+                       account, with the `module_id` that `get_menu` accepts. `kind` and `flow` \
+                       are Kanpla's own labels, passed through unchanged.",
         annotations(title = "List modules", read_only_hint = true)
     )]
     async fn list_modules(&self) -> Result<Json<ModuleList>, String> {

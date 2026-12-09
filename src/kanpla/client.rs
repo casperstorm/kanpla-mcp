@@ -20,7 +20,7 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// The frontend payload carries weeks of menus for every module.
 const MAX_FRONTEND_BYTES: usize = 32 * 1024 * 1024;
 
-/// A canteen, shop or other section of the school's Kanpla site.
+/// A canteen, shop or other section of a Kanpla site.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[expect(
     clippy::struct_field_names,
@@ -29,14 +29,11 @@ const MAX_FRONTEND_BYTES: usize = 32 * 1024 * 1024;
 pub struct Module {
     pub module_id: String,
     pub name: String,
-    /// Kanpla's module type, such as "flex", "mealplan" or "homescreen".
+    /// Kanpla's `type` label for the module, passed through unchanged.
     pub kind: Option<String>,
-    /// How the module is used, such as "menuPreview" or "lunchOrdering".
+    /// Kanpla's `flow` label for the module, passed through unchanged.
     pub flow: Option<String>,
 }
-
-/// The flow of a module that exists to show the planned menu.
-const MENU_PREVIEW: &str = "menuPreview";
 
 /// The menu of one module over a range of days.
 #[derive(Debug, Serialize, JsonSchema)]
@@ -85,8 +82,7 @@ impl Client {
     }
 
     /// The menu for `range` in the requested module, falling back to
-    /// `KANPLA_MODULE_ID` and then to the obvious choice; see
-    /// [`select_module`].
+    /// `KANPLA_MODULE_ID` and then to the account's only module.
     pub async fn menu(
         &self,
         module_id: Option<&str>,
@@ -218,9 +214,6 @@ fn listed(
         .filter_map(wire::Lenient::get)
 }
 
-/// Picks the requested module. With none requested, picks the only module,
-/// or else the only one whose flow is a menu preview; any other situation is
-/// ambiguous and reported with the choices.
 fn select_module(mut available: Vec<Module>, requested: Option<&str>) -> Result<Module, Error> {
     let position = match requested {
         Some(requested) => available
@@ -228,16 +221,7 @@ fn select_module(mut available: Vec<Module>, requested: Option<&str>) -> Result<
             .position(|module| module.module_id == requested)
             .ok_or_else(|| requested.to_owned()),
         None if available.len() == 1 => Ok(0),
-        None => {
-            let mut previews = available
-                .iter()
-                .enumerate()
-                .filter(|(_, module)| module.flow.as_deref() == Some(MENU_PREVIEW));
-            match (previews.next(), previews.next()) {
-                (Some((position, _)), None) => Ok(position),
-                _ => return Err(Error::NoModuleSelected { available }),
-            }
-        }
+        None => return Err(Error::NoModuleSelected { available }),
     };
     match position {
         Ok(position) => Ok(available.swap_remove(position)),
@@ -265,13 +249,6 @@ mod tests {
         }
     }
 
-    fn preview(module_id: &str) -> Module {
-        Module {
-            flow: Some(MENU_PREVIEW.to_owned()),
-            ..module(module_id, module_id)
-        }
-    }
-
     #[test]
     fn describes_modules_from_both_lists() {
         let hq = Module {
@@ -281,7 +258,7 @@ mod tests {
         };
         let shop = Module {
             kind: Some("mealplan".to_owned()),
-            ..module("mod-shop", "School shop")
+            ..module("mod-shop", "Kiosk")
         };
         assert_eq!(
             modules(&fixture()),
@@ -300,19 +277,13 @@ mod tests {
     #[test]
     fn selects_the_requested_module() {
         let selected = select_module(modules(&fixture()), Some("mod-shop")).unwrap();
-        assert_eq!(selected.name, "School shop");
+        assert_eq!(selected.name, "Kiosk");
     }
 
     #[test]
     fn selects_the_only_module_when_none_is_requested() {
         let only = vec![module("solo", "Solo")];
         assert_eq!(select_module(only, None).unwrap().module_id, "solo");
-    }
-
-    #[test]
-    fn prefers_the_only_menu_preview_when_none_is_requested() {
-        let selected = select_module(modules(&fixture()), None).unwrap();
-        assert_eq!(selected.module_id, "mod-hq");
     }
 
     #[test]
@@ -324,13 +295,6 @@ mod tests {
             "no module selected; pass module_id or set KANPLA_MODULE_ID. \
              Available modules: a (\"Alpha\"), b (\"Beta\")"
         );
-
-        // Two menu previews are as ambiguous as none.
-        let previews = vec![preview("a"), preview("b"), module("c", "Gamma")];
-        assert!(matches!(
-            select_module(previews, None),
-            Err(Error::NoModuleSelected { .. })
-        ));
 
         let error = select_module(plain(), Some("nope")).unwrap_err();
         assert!(

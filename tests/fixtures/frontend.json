@@ -5,7 +5,7 @@
     { "id": 17, "name": "ignored: id is not a string" }
   ],
   "allModules": [
-    { "id": "mod-shop", "name": "School shop", "type": "mealplan" },
+    { "id": "mod-shop", "name": "Kiosk", "type": "mealplan" },
     { "id": "mod-hq", "name": "HQ Canteen", "type": "flex", "flow": "menuPreview" },
     "not a module"
   ],
@@ -85,7 +85,6 @@
           "category": "Sandwich",
           "description": "With curry dressing",
           "allergens": { "wheat": true, "milk": false },
-          "days": {},
           "dates": {
             "1792108800": { "available": true },
             "1792195200": { "available": true },
@@ -94,11 +93,9 @@
           }
         },
         {
-          "name": "Monday bun",
+          "name": "Bun",
           "category": "Snacks",
-          "days": { "0": { "disabled": false }, "4": { "disabled": true } },
           "dates": {
-            "1792108800": { "available": true },
             "1792195200": { "available": true },
             "1792368000": { "available": true }
           }
@@ -107,11 +104,6 @@
           "name": "Crisps",
           "category": "Snacks",
           "dates": { "1792108800": { "available": false } }
-        },
-        {
-          "name": "Weekend stall",
-          "days": { "5": { "disabled": false } },
-          "dates": { "1792195200": { "available": true } }
         }
       ]
     }
