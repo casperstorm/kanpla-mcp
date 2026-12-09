@@ -1,0 +1,29 @@
+[package]
+name = "kanpla-mcp"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Unofficial read-only Model Context Protocol server for the Kanpla canteen menu."
+license = "MIT"
+repository = "https://github.com/casperstorm/kanpla-mcp"
+keywords = ["mcp", "kanpla", "canteen", "menu"]
+categories = ["command-line-utilities"]
+
+[dependencies]
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
+rmcp = { version = "3.13", default-features = false, features = ["macros", "server", "transport-io"] }
+schemars = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt", "sync"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true
