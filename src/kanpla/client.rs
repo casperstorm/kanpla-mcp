@@ -86,6 +86,7 @@ impl Client {
         let items = frontend
             .offers
             .get(&module.module_id)
+            .and_then(wire::Lenient::get)
             .map_or(&[][..], |offer| &offer.items);
 
         Ok(ModuleMenu {
@@ -115,7 +116,13 @@ impl Client {
             });
         }
         let body = read_body(response, DURING, MAX_FRONTEND_BYTES).await?;
-        decode(&body, DURING)
+        decode(&body, DURING).inspect_err(|error| {
+            // The tool error stays terse; the detail a maintainer needs goes
+            // to the log, which the model does not see.
+            if let Error::Decode { source, .. } = error {
+                eprintln!("kanpla-mcp: could not parse the load/frontend response: {source}");
+            }
+        })
     }
 
     async fn request_frontend(&self) -> Result<Response, Error> {

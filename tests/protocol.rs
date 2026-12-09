@@ -122,6 +122,20 @@ fn rejects_bad_arguments_before_touching_the_network() {
 }
 
 #[test]
+fn arguments_may_be_omitted_entirely() {
+    let request = json!({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": { "name": "get_menu" }
+    });
+    // The call gets as far as needing the configuration, so the (all
+    // optional) arguments were accepted.
+    let responses = exchange(&[request]);
+    assert!(error_text(&responses[0]).contains("invalid Kanpla configuration"));
+}
+
+#[test]
 fn unknown_tools_are_a_protocol_error() {
     let responses = exchange(&[call(1, "place_order", &json!({}))]);
     assert!(responses[0]["error"]["code"].is_i64(), "{}", responses[0]);

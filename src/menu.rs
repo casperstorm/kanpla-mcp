@@ -197,9 +197,11 @@ mod tests {
     use super::*;
 
     fn fixture_items() -> Vec<wire::Lenient<wire::Item>> {
-        let mut frontend: wire::Frontend =
+        let mut frontend: serde_json::Value =
             serde_json::from_str(include_str!("../tests/fixtures/frontend.json")).unwrap();
-        frontend.offers.remove("mod-hq").unwrap().items
+        let offer: wire::Offer =
+            serde_json::from_value(frontend["offers"]["mod-hq"].take()).unwrap();
+        offer.items
     }
 
     fn menus(first: &str, last: &str) -> Vec<DayMenu> {

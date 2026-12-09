@@ -1,9 +1,9 @@
 //! Serde types for the `load/frontend` response.
 //!
-//! The endpoint is internal and undocumented, so parsing is forgiving: the
-//! structural skeleton (`offers` → `items`) is typed strictly, while every
-//! leaf is wrapped in [`Lenient`] so one unexpected value costs us that field,
-//! not the whole menu.
+//! The endpoint is internal and undocumented, so parsing is forgiving: only
+//! the outermost shape (an object whose `offers` is an object) is required.
+//! Everything below is wrapped in [`Lenient`], so one unexpected value costs
+//! us that field, item or module, not the whole response.
 //!
 //! ```text
 //! offers[moduleId].items[]            one entry per category ("Main dish")
@@ -54,7 +54,7 @@ impl<'de, T: DeserializeOwned> Deserialize<'de> for Lenient<T> {
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Frontend {
-    pub offers: BTreeMap<String, Offer>,
+    pub offers: BTreeMap<String, Lenient<Offer>>,
     pub modules: Lenient<Vec<Lenient<Module>>>,
 }
 
@@ -143,6 +143,18 @@ mod tests {
         assert!(offer.items[0].get().is_none());
         let soup = offer.items[1].get().unwrap();
         assert_eq!(soup.name.get().map(String::as_str), Some("Soup"));
+    }
+
+    #[test]
+    fn a_broken_offer_does_not_spoil_other_modules() {
+        let frontend: Frontend = serde_json::from_str(
+            r#"{ "offers": { "a": null, "b": { "items": {} }, "c": { "items": [] } } }"#,
+        )
+        .unwrap();
+        assert_eq!(frontend.offers.len(), 3);
+        assert!(frontend.offers["a"].get().is_none());
+        assert!(frontend.offers["b"].get().is_none());
+        assert!(frontend.offers["c"].get().is_some());
     }
 
     #[test]

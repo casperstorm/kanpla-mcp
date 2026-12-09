@@ -46,8 +46,9 @@ impl Config {
         Self::from_lookup(|name| std::env::var(name).ok())
     }
 
-    /// Builds the configuration from any variable source. Empty and
-    /// whitespace-only values count as unset, so `KANPLA_MODULE_ID=` is fine.
+    /// Builds the configuration from any variable source. Values are trimmed,
+    /// and empty ones count as unset, so `KANPLA_MODULE_ID=` is fine. The
+    /// password alone is taken verbatim, since spaces may be part of it.
     pub fn from_lookup(lookup: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
         let get = |name: &str| {
             lookup(name)
@@ -65,7 +66,10 @@ impl Config {
 
         let firebase_api_key = require("KANPLA_FIREBASE_API_KEY");
         let email = require("KANPLA_EMAIL");
-        let password = require("KANPLA_PASSWORD");
+        let password = lookup("KANPLA_PASSWORD").filter(|password| !password.is_empty());
+        if password.is_none() {
+            problems.push("KANPLA_PASSWORD is required".to_owned());
+        }
 
         let base = parse_base(get("KANPLA_BASE").as_deref().unwrap_or(DEFAULT_BASE))
             .map_err(|problem| problems.push(problem))
@@ -159,6 +163,18 @@ mod tests {
         let config = with(&[("KANPLA_MODULE_ID", "  "), ("KANPLA_LANGUAGE", "")]).unwrap();
         assert_eq!(config.default_module, None);
         assert_eq!(config.language, "en");
+    }
+
+    #[test]
+    fn password_is_not_trimmed() {
+        let config = config(&[
+            ("KANPLA_FIREBASE_API_KEY", " AIzaKey\n"),
+            ("KANPLA_EMAIL", "me@example.com"),
+            ("KANPLA_PASSWORD", " spaced out "),
+        ])
+        .unwrap();
+        assert_eq!(config.firebase_api_key.expose(), "AIzaKey");
+        assert_eq!(config.password.expose(), " spaced out ");
     }
 
     #[test]
