@@ -58,7 +58,7 @@ Both tools are read-only and return structured JSON.
 
 Lists the modules of your school's Kanpla site: canteens, shops and other sections. `kind` and `flow` are Kanpla's own labels and hint at what a module holds. A `flow` of `menuPreview` is the planned daily menu; a `kind` of `mealplan` is a shop of products.
 
-The list covers every module Kanpla sends, which can include ones the app hides from you because they are meant for other year groups.
+The list covers every module Kanpla sends offers for, which can include ones the app hides from you because they are meant for other year groups.
 
 ```json
 { "modules": [{ "module_id": "abc123", "name": "HQ Canteen", "kind": "flex", "flow": "menuPreview" }] }

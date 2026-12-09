@@ -52,6 +52,7 @@
               "available": false,
               "menu": { "name": "Sold out special" }
             },
+            "1792454400": { "available": true },
             "not-a-timestamp": { "menu": { "name": "Ignored" } }
           }
         },

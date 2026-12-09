@@ -331,7 +331,7 @@ mod tests {
         let days = menus("2026-10-16", "2026-10-20");
         let per_day: Vec<usize> = days.iter().map(|day| day.dishes.len()).collect();
         // Fri: three dishes. Sat: lasagne. Sun: no menu assigned.
-        // Mon: marked unavailable. Tue: nothing in the payload.
+        // Mon: marked unavailable. Tue: available, but no menu assigned.
         assert_eq!(per_day, [3, 1, 0, 0, 0]);
         assert_eq!(days[4].date.to_string(), "2026-10-20");
     }
@@ -366,8 +366,8 @@ mod tests {
 
     #[test]
     fn a_menu_slot_is_never_listed_as_a_product() {
-        // Sunday: "Main dish" is available with no dish planned.
-        let days = menus("2026-10-18", "2026-10-18");
+        // A Tuesday on which "Main dish" is available with no dish planned.
+        let days = menus("2026-10-20", "2026-10-20");
         assert!(days[0].dishes.is_empty());
     }
 
