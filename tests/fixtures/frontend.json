@@ -4,6 +4,11 @@
     { "moduleId": "mod-cafe", "name": "Café" },
     { "id": 17, "name": "ignored: id is not a string" }
   ],
+  "allModules": [
+    { "id": "mod-shop", "name": "School shop", "type": "mealplan" },
+    { "id": "mod-hq", "name": "HQ Canteen", "type": "flex", "flow": "menuPreview" },
+    "not a module"
+  ],
   "offers": {
     "mod-hq": {
       "items": [
@@ -71,6 +76,43 @@
         }
       ]
     },
-    "mod-cafe": { "items": [] }
+    "mod-cafe": { "items": [] },
+    "mod-shop": {
+      "items": [
+        {
+          "name": "Chicken sandwich",
+          "category": "Sandwich",
+          "description": "With curry dressing",
+          "allergens": { "wheat": true, "milk": false },
+          "days": {},
+          "dates": {
+            "1792108800": { "available": true },
+            "1792195200": { "available": true },
+            "1792281600": { "available": true },
+            "1792368000": { "available": true }
+          }
+        },
+        {
+          "name": "Monday bun",
+          "category": "Snacks",
+          "days": { "0": { "disabled": false }, "4": { "disabled": true } },
+          "dates": {
+            "1792108800": { "available": true },
+            "1792195200": { "available": true },
+            "1792368000": { "available": true }
+          }
+        },
+        {
+          "name": "Crisps",
+          "category": "Snacks",
+          "dates": { "1792108800": { "available": false } }
+        },
+        {
+          "name": "Weekend stall",
+          "days": { "5": { "disabled": false } },
+          "dates": { "1792195200": { "available": true } }
+        }
+      ]
+    }
   }
 }

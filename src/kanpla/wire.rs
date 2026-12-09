@@ -6,14 +6,25 @@
 //! us that field, item or module, not the whole response.
 //!
 //! ```text
-//! offers[moduleId].items[]            one entry per category ("Main dish")
-//!   .name                             the category label
-//!   .nutrition.servingSize            fallback portion size, grams
+//! offers[moduleId].items[]
+//!   .name, .category, .description, .allergens, .nutrition
+//!   .days[<0 = Monday … 6 = Sunday>].disabled
 //!   .dates[<unix seconds>]            keyed by the day's UTC midnight
 //!     .available
 //!     .menu { name, description, allergens { code: bool }, nutrition }
-//! modules[] { id | moduleId, name }   display names for the offers' keys
+//! allModules[] { id, name, type, flow }   every module of the school
+//! modules[]    { id | moduleId, name }    the modules the app shows the user
 //! ```
+//!
+//! An item is one of two things, and nothing in the payload says which:
+//!
+//! - a *menu slot* such as "Lunch", whose `dates` carry the dish planned for
+//!   each day in `menu`, and whose own `name` is the category;
+//! - a *product* such as a sandwich, sold as itself on every day it is
+//!   available, whose `dates` never carry a `menu`.
+//!
+//! `offers` has an entry for modules that `modules` leaves out (those meant
+//! for other year groups), so names are looked up in `allModules` first.
 
 use std::collections::BTreeMap;
 
@@ -52,9 +63,10 @@ impl<'de, T: DeserializeOwned> Deserialize<'de> for Lenient<T> {
 }
 
 #[derive(Debug, Default, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct Frontend {
     pub offers: BTreeMap<String, Lenient<Offer>>,
+    pub all_modules: Lenient<Vec<Lenient<Module>>>,
     pub modules: Lenient<Vec<Lenient<Module>>>,
 }
 
@@ -74,15 +86,34 @@ pub struct Module {
     pub id: Lenient<String>,
     pub module_id: Lenient<String>,
     pub name: Lenient<String>,
+    /// Such as "mealplan", "flex" or "homescreen".
+    #[serde(rename = "type")]
+    pub kind: Lenient<String>,
+    /// Such as "menuPreview" or "lunchOrdering".
+    pub flow: Lenient<String>,
 }
 
-/// A category of dishes, with the dish served on each day.
+/// A menu slot or a product; see the module documentation.
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Item {
     pub name: Lenient<String>,
+    pub category: Lenient<String>,
+    pub description: Lenient<String>,
+    pub allergens: Lenient<Allergens>,
     pub nutrition: Lenient<Nutrition>,
+    /// Keyed by day of the week, "0" for Monday to "6" for Sunday.
+    pub days: Lenient<BTreeMap<String, Lenient<Day>>>,
     pub dates: Lenient<BTreeMap<String, Lenient<DateEntry>>>,
+}
+
+/// Allergen code → present. Codes containing `:` are sub-classifications.
+pub type Allergens = BTreeMap<String, Lenient<bool>>;
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Day {
+    pub disabled: Lenient<bool>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -97,8 +128,7 @@ pub struct DateEntry {
 pub struct Menu {
     pub name: Lenient<String>,
     pub description: Lenient<String>,
-    /// Allergen code → present. Codes containing `:` are sub-classifications.
-    pub allergens: Lenient<BTreeMap<String, Lenient<bool>>>,
+    pub allergens: Lenient<Allergens>,
     pub nutrition: Lenient<Nutrition>,
 }
 

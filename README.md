@@ -23,7 +23,7 @@ All configuration comes from environment variables, normally set in your MCP cli
 | `KANPLA_FIREBASE_API_KEY` | yes | | The web app's public Firebase client key (`AIza…`). |
 | `KANPLA_EMAIL` | yes | | Your Kanpla login e-mail. |
 | `KANPLA_PASSWORD` | yes | | Your Kanpla password. |
-| `KANPLA_MODULE_ID` | no | | Default canteen. Not needed if your account has only one. |
+| `KANPLA_MODULE_ID` | no | | Default module for `get_menu`. Not needed if your account has only one module, or only one with the `menuPreview` flow. |
 | `KANPLA_BASE` | no | `https://app.kanpla.io` | The Kanpla web app origin. Must be `https`. |
 | `KANPLA_LANGUAGE` | no | `en` | Language of menu text, such as `en` or `da`. |
 
@@ -56,10 +56,12 @@ Both tools are read-only and return structured JSON.
 
 ### `list_modules`
 
-Lists the canteens (modules) available to your account.
+Lists the modules of your school's Kanpla site: canteens, shops and other sections. `kind` and `flow` are Kanpla's own labels and hint at what a module holds. A `flow` of `menuPreview` is the planned daily menu; a `kind` of `mealplan` is a shop of products.
+
+The list covers every module Kanpla sends, which can include ones the app hides from you because they are meant for other year groups.
 
 ```json
-{ "modules": [{ "module_id": "abc123", "name": "HQ Canteen" }] }
+{ "modules": [{ "module_id": "abc123", "name": "HQ Canteen", "kind": "flex", "flow": "menuPreview" }] }
 ```
 
 ### `get_menu`
@@ -68,11 +70,11 @@ Lists the canteens (modules) available to your account.
 | --- | --- |
 | `date` | First day, `YYYY-MM-DD`. Defaults to today in Danish time. |
 | `until` | Last day, inclusive, for a range of at most 31 days. Defaults to `date`. |
-| `module_id` | Canteen to read. Defaults to `KANPLA_MODULE_ID`, or to the account's only module. |
+| `module_id` | Module to read. Defaults to `KANPLA_MODULE_ID`, then to the account's only module, then to its only `menuPreview` module. Otherwise the call fails and lists the choices. |
 
 ```json
 {
-  "module": { "module_id": "abc123", "name": "HQ Canteen" },
+  "module": { "module_id": "abc123", "name": "HQ Canteen", "kind": "flex", "flow": "menuPreview" },
   "days": [
     {
       "date": "2026-10-16",
@@ -95,7 +97,7 @@ Lists the canteens (modules) available to your account.
 }
 ```
 
-A day with no dishes means the canteen is closed or has not published a menu. `nutrition` is `null` when none was published, and `per_portion` is `null` when the portion size is unknown.
+A day with no dishes means the canteen is closed or has not published a menu. A shop module lists every product on sale each day, so a long range is a long answer. `nutrition` is `null` when none was published, and `per_portion` is `null` when the portion size is unknown.
 
 ## Security
 

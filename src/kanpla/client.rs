@@ -20,12 +20,23 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// The frontend payload carries weeks of menus for every module.
 const MAX_FRONTEND_BYTES: usize = 32 * 1024 * 1024;
 
-/// A canteen (or other point of sale) the account can order from.
+/// A canteen, shop or other section of the school's Kanpla site.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[expect(
+    clippy::struct_field_names,
+    reason = "`module_id` is the name the tools accept and return"
+)]
 pub struct Module {
     pub module_id: String,
     pub name: String,
+    /// Kanpla's module type, such as "flex", "mealplan" or "homescreen".
+    pub kind: Option<String>,
+    /// How the module is used, such as "menuPreview" or "lunchOrdering".
+    pub flow: Option<String>,
 }
+
+/// The flow of a module that exists to show the planned menu.
+const MENU_PREVIEW: &str = "menuPreview";
 
 /// The menu of one module over a range of days.
 #[derive(Debug, Serialize, JsonSchema)]
@@ -74,7 +85,8 @@ impl Client {
     }
 
     /// The menu for `range` in the requested module, falling back to
-    /// `KANPLA_MODULE_ID` and then to the account's only module.
+    /// `KANPLA_MODULE_ID` and then to the obvious choice; see
+    /// [`select_module`].
     pub async fn menu(
         &self,
         module_id: Option<&str>,
@@ -167,32 +179,48 @@ impl Client {
     }
 }
 
-/// Every module that has offers, named from the top-level `modules` list.
+/// Every module that has offers, described from `allModules` and, failing
+/// that, from `modules`.
 fn modules(frontend: &wire::Frontend) -> Vec<Module> {
-    let name_of = |module_id: &str| {
-        frontend
-            .modules
-            .get()
-            .into_iter()
-            .flatten()
-            .filter_map(wire::Lenient::get)
+    let describe = |module_id: &str| {
+        listed(&frontend.all_modules)
+            .chain(listed(&frontend.modules))
             .find(|module| {
                 let id = module.id.get().or(module.module_id.get());
                 id.is_some_and(|id| id == module_id)
             })
-            .and_then(|module| module.name.get().cloned())
     };
 
     frontend
         .offers
         .keys()
-        .map(|module_id| Module {
-            name: name_of(module_id).unwrap_or_else(|| module_id.clone()),
-            module_id: module_id.clone(),
+        .map(|module_id| {
+            let described = describe(module_id);
+            let field = |field: fn(&wire::Module) -> &wire::Lenient<String>| {
+                described.and_then(|module| field(module).get().cloned())
+            };
+            Module {
+                name: field(|module| &module.name).unwrap_or_else(|| module_id.clone()),
+                kind: field(|module| &module.kind),
+                flow: field(|module| &module.flow),
+                module_id: module_id.clone(),
+            }
         })
         .collect()
 }
 
+fn listed(
+    list: &wire::Lenient<Vec<wire::Lenient<wire::Module>>>,
+) -> impl Iterator<Item = &wire::Module> {
+    list.get()
+        .into_iter()
+        .flatten()
+        .filter_map(wire::Lenient::get)
+}
+
+/// Picks the requested module. With none requested, picks the only module,
+/// or else the only one whose flow is a menu preview; any other situation is
+/// ambiguous and reported with the choices.
 fn select_module(mut available: Vec<Module>, requested: Option<&str>) -> Result<Module, Error> {
     let position = match requested {
         Some(requested) => available
@@ -200,7 +228,16 @@ fn select_module(mut available: Vec<Module>, requested: Option<&str>) -> Result<
             .position(|module| module.module_id == requested)
             .ok_or_else(|| requested.to_owned()),
         None if available.len() == 1 => Ok(0),
-        None => return Err(Error::NoModuleSelected { available }),
+        None => {
+            let mut previews = available
+                .iter()
+                .enumerate()
+                .filter(|(_, module)| module.flow.as_deref() == Some(MENU_PREVIEW));
+            match (previews.next(), previews.next()) {
+                (Some((position, _)), None) => Ok(position),
+                _ => return Err(Error::NoModuleSelected { available }),
+            }
+        }
     };
     match position {
         Ok(position) => Ok(available.swap_remove(position)),
@@ -223,14 +260,33 @@ mod tests {
         Module {
             module_id: module_id.to_owned(),
             name: name.to_owned(),
+            kind: None,
+            flow: None,
+        }
+    }
+
+    fn preview(module_id: &str) -> Module {
+        Module {
+            flow: Some(MENU_PREVIEW.to_owned()),
+            ..module(module_id, module_id)
         }
     }
 
     #[test]
-    fn names_modules_from_either_id_field() {
+    fn describes_modules_from_both_lists() {
+        let hq = Module {
+            kind: Some("flex".to_owned()),
+            flow: Some("menuPreview".to_owned()),
+            ..module("mod-hq", "HQ Canteen")
+        };
+        let shop = Module {
+            kind: Some("mealplan".to_owned()),
+            ..module("mod-shop", "School shop")
+        };
         assert_eq!(
             modules(&fixture()),
-            [module("mod-cafe", "Café"), module("mod-hq", "HQ Canteen")]
+            // The café is only in `modules`, the shop only in `allModules`.
+            [module("mod-cafe", "Café"), hq, shop]
         );
     }
 
@@ -243,8 +299,8 @@ mod tests {
 
     #[test]
     fn selects_the_requested_module() {
-        let selected = select_module(modules(&fixture()), Some("mod-hq")).unwrap();
-        assert_eq!(selected, module("mod-hq", "HQ Canteen"));
+        let selected = select_module(modules(&fixture()), Some("mod-shop")).unwrap();
+        assert_eq!(selected.name, "School shop");
     }
 
     #[test]
@@ -254,15 +310,29 @@ mod tests {
     }
 
     #[test]
+    fn prefers_the_only_menu_preview_when_none_is_requested() {
+        let selected = select_module(modules(&fixture()), None).unwrap();
+        assert_eq!(selected.module_id, "mod-hq");
+    }
+
+    #[test]
     fn explains_how_to_choose_between_modules() {
-        let error = select_module(modules(&fixture()), None).unwrap_err();
+        let plain = || vec![module("a", "Alpha"), module("b", "Beta")];
+        let error = select_module(plain(), None).unwrap_err();
         assert_eq!(
             error.to_string(),
             "no module selected; pass module_id or set KANPLA_MODULE_ID. \
-             Available modules: mod-cafe (\"Café\"), mod-hq (\"HQ Canteen\")"
+             Available modules: a (\"Alpha\"), b (\"Beta\")"
         );
 
-        let error = select_module(modules(&fixture()), Some("nope")).unwrap_err();
+        // Two menu previews are as ambiguous as none.
+        let previews = vec![preview("a"), preview("b"), module("c", "Gamma")];
+        assert!(matches!(
+            select_module(previews, None),
+            Err(Error::NoModuleSelected { .. })
+        ));
+
+        let error = select_module(plain(), Some("nope")).unwrap_err();
         assert!(
             error
                 .to_string()

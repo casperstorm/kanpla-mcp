@@ -13,8 +13,10 @@ pub struct ModuleList {
 #[tool_router(router = modules_router, vis = "pub(super)")]
 impl KanplaServer {
     #[tool(
-        description = "Lists the canteens (modules) available to the Kanpla account, with the \
-                       `module_id` that `get_menu` accepts.",
+        description = "Lists the modules (canteens, shops and other sections) of the Kanpla \
+                       account's school, with the `module_id` that `get_menu` accepts. `kind` \
+                       and `flow` hint at what a module holds: flow `menuPreview` is the planned \
+                       daily menu, and kind `mealplan` is a shop of products.",
         annotations(title = "List modules", read_only_hint = true)
     )]
     async fn list_modules(&self) -> Result<Json<ModuleList>, String> {

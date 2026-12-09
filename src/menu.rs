@@ -8,7 +8,7 @@ use serde::Serialize;
 use crate::date::{Date, DateRange, Weekday};
 use crate::kanpla::wire;
 
-/// The dishes served on one day. Empty on weekends and closed days.
+/// What is on offer on one day. Empty on closed days.
 #[derive(Debug, PartialEq, Serialize, JsonSchema)]
 pub struct DayMenu {
     pub date: Date,
@@ -19,7 +19,7 @@ pub struct DayMenu {
 #[derive(Debug, PartialEq, Serialize, JsonSchema)]
 pub struct Dish {
     pub name: String,
-    /// The section the dish belongs to, such as "Main dish" or "Soup".
+    /// The section the dish belongs to, such as "Lunch" or "Sandwich".
     pub category: String,
     pub description: String,
     /// Allergen codes present in the dish, such as "milk" or "wheat".
@@ -53,8 +53,8 @@ pub struct Nutrients {
 /// The only basis Kanpla has been seen to use; anything else cannot be scaled.
 const PER_100_GRAMS: &str = "100g";
 
-/// One [`DayMenu`] per day in `range`, in order, with the available dishes of
-/// every category.
+/// One [`DayMenu`] per day in `range`, in order, with everything on offer
+/// that day: the dish planned for each menu slot, and each product on sale.
 pub fn day_menus(items: &[wire::Lenient<wire::Item>], range: DateRange) -> Vec<DayMenu> {
     let mut dishes_by_day: BTreeMap<Date, Vec<Dish>> =
         range.days().map(|day| (day, Vec::new())).collect();
@@ -63,16 +63,31 @@ pub fn day_menus(items: &[wire::Lenient<wire::Item>], range: DateRange) -> Vec<D
         let Some(dates) = item.dates.get() else {
             continue;
         };
+        // A menu slot has a dish planned on at least one day; a product never
+        // does. Deciding per item keeps a slot's unplanned days empty instead
+        // of listing the slot itself ("Lunch") as a dish.
+        let is_product = dates
+            .values()
+            .filter_map(wire::Lenient::get)
+            .all(|entry| entry.menu.get().is_none());
+
         for (timestamp, entry) in dates {
             let Ok(seconds) = timestamp.parse::<i64>() else {
                 continue;
             };
-            let Some(dishes) = dishes_by_day.get_mut(&Date::from_unix_seconds(seconds)) else {
+            let date = Date::from_unix_seconds(seconds);
+            let (Some(dishes), Some(entry)) = (dishes_by_day.get_mut(&date), entry.get()) else {
                 continue;
             };
-            if let Some(dish) = entry.get().and_then(|entry| dish(item, entry)) {
-                dishes.push(dish);
+            if entry.available.copied() == Some(false) {
+                continue;
             }
+            let dish = if is_product {
+                product(item, date.weekday())
+            } else {
+                entry.menu.get().and_then(|menu| planned_dish(item, menu))
+            };
+            dishes.extend(dish);
         }
     }
 
@@ -86,33 +101,76 @@ pub fn day_menus(items: &[wire::Lenient<wire::Item>], range: DateRange) -> Vec<D
         .collect()
 }
 
-/// The dish a category serves on one day, if one is assigned and available.
-fn dish(category: &wire::Item, entry: &wire::DateEntry) -> Option<Dish> {
-    if entry.available.copied() == Some(false) {
-        return None;
-    }
-    let menu = entry.menu.get()?;
+/// The dish a menu slot serves on one day, if one is planned.
+fn planned_dish(slot: &wire::Item, menu: &wire::Menu) -> Option<Dish> {
     let name = menu.name.get().filter(|name| !name.is_empty())?;
 
     let facts = menu.nutrition.get();
     let portion_grams = facts
         .and_then(|facts| facts.serving_size.copied())
-        .or_else(|| category.nutrition.get()?.serving_size.copied())
+        .or_else(|| slot.nutrition.get()?.serving_size.copied())
         .filter(|grams| *grams > 0.0);
 
     Some(Dish {
         name: name.clone(),
-        category: category.name.get().cloned().unwrap_or_default(),
+        category: slot.name.get().cloned().unwrap_or_default(),
         description: menu.description.get().cloned().unwrap_or_default(),
-        allergens: allergens(menu),
+        allergens: allergens(&menu.allergens),
         portion_grams,
         nutrition: facts.and_then(|facts| nutrition(facts, portion_grams)),
     })
 }
 
+/// A product as it is sold on `weekday`, if it is sold then.
+fn product(product: &wire::Item, weekday: Weekday) -> Option<Dish> {
+    if !is_sold_on(product, weekday) {
+        return None;
+    }
+    let name = product.name.get().filter(|name| !name.is_empty())?;
+
+    let facts = product.nutrition.get();
+    let portion_grams = facts
+        .and_then(|facts| facts.serving_size.copied())
+        .filter(|grams| *grams > 0.0);
+
+    Some(Dish {
+        name: name.clone(),
+        category: product.category.get().cloned().unwrap_or_default(),
+        description: product.description.get().cloned().unwrap_or_default(),
+        allergens: allergens(&product.allergens),
+        portion_grams,
+        nutrition: facts.and_then(|facts| nutrition(facts, portion_grams)),
+    })
+}
+
+/// Whether the product's weekly schedule includes `weekday`.
+///
+/// Kanpla marks products available on Saturdays and Sundays even at schools
+/// that are closed then, so a weekend counts only when the schedule names it.
+fn is_sold_on(product: &wire::Item, weekday: Weekday) -> bool {
+    let (key, is_weekend) = match weekday {
+        Weekday::Monday => ("0", false),
+        Weekday::Tuesday => ("1", false),
+        Weekday::Wednesday => ("2", false),
+        Weekday::Thursday => ("3", false),
+        Weekday::Friday => ("4", false),
+        Weekday::Saturday => ("5", true),
+        Weekday::Sunday => ("6", true),
+    };
+    let scheduled = product
+        .days
+        .get()
+        .and_then(|days| days.get(key))
+        .and_then(wire::Lenient::get);
+    match scheduled {
+        Some(day) => day.disabled.copied() != Some(true),
+        None => !is_weekend,
+    }
+}
+
 /// Top-level allergen codes that are flagged present, in alphabetical order.
-fn allergens(menu: &wire::Menu) -> Vec<String> {
-    menu.allergens
+fn allergens(allergens: &wire::Lenient<wire::Allergens>) -> Vec<String> {
+    allergens
         .get()
         .into_iter()
         .flatten()
@@ -196,17 +254,21 @@ impl Nutrients {
 mod tests {
     use super::*;
 
-    fn fixture_items() -> Vec<wire::Lenient<wire::Item>> {
+    fn fixture_items(module_id: &str) -> Vec<wire::Lenient<wire::Item>> {
         let mut frontend: serde_json::Value =
             serde_json::from_str(include_str!("../tests/fixtures/frontend.json")).unwrap();
         let offer: wire::Offer =
-            serde_json::from_value(frontend["offers"]["mod-hq"].take()).unwrap();
+            serde_json::from_value(frontend["offers"][module_id].take()).unwrap();
         offer.items
     }
 
-    fn menus(first: &str, last: &str) -> Vec<DayMenu> {
+    fn menus_of(module_id: &str, first: &str, last: &str) -> Vec<DayMenu> {
         let range = DateRange::new(first.parse().unwrap(), last.parse().unwrap()).unwrap();
-        day_menus(&fixture_items(), range)
+        day_menus(&fixture_items(module_id), range)
+    }
+
+    fn menus(first: &str, last: &str) -> Vec<DayMenu> {
+        menus_of("mod-hq", first, last)
     }
 
     fn names(day: &DayMenu) -> Vec<&str> {
@@ -272,6 +334,41 @@ mod tests {
         // Mon: marked unavailable. Tue: nothing in the payload.
         assert_eq!(per_day, [3, 1, 0, 0, 0]);
         assert_eq!(days[4].date.to_string(), "2026-10-20");
+    }
+
+    #[test]
+    fn lists_products_on_the_days_they_are_sold() {
+        // Friday to Monday.
+        let days = menus_of("mod-shop", "2026-10-16", "2026-10-19");
+        let per_day: Vec<Vec<&str>> = days.iter().map(names).collect();
+        assert_eq!(
+            per_day,
+            [
+                // The bun's schedule disables Friday; the crisps are sold out.
+                vec!["Chicken sandwich"],
+                // Flagged available, but only the stall is scheduled.
+                vec!["Weekend stall"],
+                vec![],
+                vec!["Chicken sandwich", "Monday bun"],
+            ]
+        );
+    }
+
+    #[test]
+    fn describes_a_product_from_its_own_fields() {
+        let days = menus_of("mod-shop", "2026-10-16", "2026-10-16");
+        let sandwich = &days[0].dishes[0];
+        assert_eq!(sandwich.category, "Sandwich");
+        assert_eq!(sandwich.description, "With curry dressing");
+        assert_eq!(sandwich.allergens, ["wheat"]);
+        assert_eq!(sandwich.nutrition, None);
+    }
+
+    #[test]
+    fn a_menu_slot_is_never_listed_as_a_product() {
+        // Sunday: "Main dish" is available with no dish planned.
+        let days = menus("2026-10-18", "2026-10-18");
+        assert!(days[0].dishes.is_empty());
     }
 
     #[test]

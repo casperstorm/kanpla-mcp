@@ -19,8 +19,9 @@ pub struct GetMenuArgs {
     )]
     until: Option<Date>,
     #[schemars(
-        description = "Canteen to read. Defaults to KANPLA_MODULE_ID, or to the \
-                              account's only module. Use `list_modules` to find ids."
+        description = "Module to read. Defaults to KANPLA_MODULE_ID, then to the \
+                              account's only module or its only menu-preview module. Use \
+                              `list_modules` to find ids."
     )]
     module_id: Option<String>,
 }
@@ -44,10 +45,12 @@ impl GetMenuArgs {
 #[tool_router(router = menu_router, vis = "pub(super)")]
 impl KanplaServer {
     #[tool(
-        description = "Returns the canteen menu for one day or a range of days: each day's dishes \
-                       with category, description, allergens, portion size and nutrition per \
-                       100 g and per portion. A day with no dishes means the canteen is closed \
-                       or has not published a menu.",
+        description = "Returns the menu of one module for one day or a range of days: each day's \
+                       dishes with category, description, allergens, portion size and nutrition \
+                       per 100 g and per portion, as far as the canteen published them. A shop \
+                       module lists every product on sale each day, so ask for few days at a \
+                       time. A day with no dishes means the canteen is closed or has not \
+                       published a menu.",
         annotations(title = "Get menu", read_only_hint = true)
     )]
     async fn get_menu(
