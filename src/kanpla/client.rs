@@ -1,0 +1,265 @@
+use std::time::Duration;
+
+use reqwest::header::{CONTENT_TYPE, ORIGIN, REFERER};
+use reqwest::{Response, StatusCode};
+use schemars::JsonSchema;
+use serde::Serialize;
+use serde_json::json;
+use tokio::sync::Mutex;
+
+use super::auth::{self, Session};
+use super::http::{decode, read_body, send};
+use super::wire;
+use crate::config::Config;
+use crate::date::DateRange;
+use crate::error::{Error, Operation};
+use crate::menu::{self, DayMenu};
+
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+/// The frontend payload carries weeks of menus for every module.
+const MAX_FRONTEND_BYTES: usize = 32 * 1024 * 1024;
+
+/// A canteen (or other point of sale) the account can order from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Module {
+    pub module_id: String,
+    pub name: String,
+}
+
+/// The menu of one module over a range of days.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ModuleMenu {
+    pub module: Module,
+    pub days: Vec<DayMenu>,
+}
+
+/// A signed-in, read-only view of one Kanpla account.
+#[derive(Debug)]
+pub struct Client {
+    http: reqwest::Client,
+    config: Config,
+    frontend_url: String,
+    origin: String,
+    /// Holding the lock while authenticating means concurrent tool calls wait
+    /// for one sign-in instead of each starting their own.
+    session: Mutex<Option<Session>>,
+}
+
+impl Client {
+    pub fn new(config: Config) -> Result<Self, Error> {
+        let http = reqwest::Client::builder()
+            .https_only(true)
+            // A redirect would forward the bearer token to wherever it points.
+            .redirect(reqwest::redirect::Policy::none())
+            .connect_timeout(CONNECT_TIMEOUT)
+            .timeout(REQUEST_TIMEOUT)
+            .user_agent(concat!("kanpla-mcp/", env!("CARGO_PKG_VERSION")))
+            .build()
+            .map_err(Error::HttpClient)?;
+
+        Ok(Self {
+            http,
+            // `Config` guarantees a bare origin, whose string form ends in `/`.
+            frontend_url: format!("{}api/internal/load/frontend", config.base),
+            origin: config.base.origin().ascii_serialization(),
+            config,
+            session: Mutex::new(None),
+        })
+    }
+
+    /// The modules available to the account.
+    pub async fn modules(&self) -> Result<Vec<Module>, Error> {
+        Ok(modules(&self.load_frontend().await?))
+    }
+
+    /// The menu for `range` in the requested module, falling back to
+    /// `KANPLA_MODULE_ID` and then to the account's only module.
+    pub async fn menu(
+        &self,
+        module_id: Option<&str>,
+        range: DateRange,
+    ) -> Result<ModuleMenu, Error> {
+        let frontend = self.load_frontend().await?;
+        let requested = module_id.or(self.config.default_module.as_deref());
+        let module = select_module(modules(&frontend), requested)?;
+        let items = frontend
+            .offers
+            .get(&module.module_id)
+            .map_or(&[][..], |offer| &offer.items);
+
+        Ok(ModuleMenu {
+            days: menu::day_menus(items, range),
+            module,
+        })
+    }
+
+    async fn load_frontend(&self) -> Result<wire::Frontend, Error> {
+        const DURING: Operation = Operation::LoadFrontend;
+
+        let mut response = self.request_frontend().await?;
+        if matches!(
+            response.status(),
+            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
+        ) {
+            // The token may have been revoked early; sign in afresh, once.
+            *self.session.lock().await = None;
+            response = self.request_frontend().await?;
+        }
+
+        let status = response.status();
+        if !status.is_success() {
+            return Err(Error::Status {
+                during: DURING,
+                status: status.as_u16(),
+            });
+        }
+        let body = read_body(response, DURING, MAX_FRONTEND_BYTES).await?;
+        decode(&body, DURING)
+    }
+
+    async fn request_frontend(&self) -> Result<Response, Error> {
+        let request = {
+            let mut slot = self.session.lock().await;
+            let session = match slot.take() {
+                Some(session) if session.is_fresh() => session,
+                stale => self.authenticate(stale).await?,
+            };
+            let body = json!({
+                "userId": session.user_id,
+                "url": "app",
+                "language": self.config.language,
+            });
+            let request = self
+                .http
+                .post(&self.frontend_url)
+                .bearer_auth(session.id_token.expose())
+                .header(CONTENT_TYPE, "application/json")
+                .header("kanpla-app-env", "PROD")
+                .header("kanpla-auth-provider", "GAuth")
+                // The backend derives the tenant from `Origin` and answers
+                // 500 "Invalid URL" without it.
+                .header(ORIGIN, &self.origin)
+                .header(REFERER, self.config.base.as_str())
+                .body(body.to_string());
+            *slot = Some(session);
+            request
+        };
+        send(request, Operation::LoadFrontend).await
+    }
+
+    /// Refreshes a stale session, or signs in with the password when there is
+    /// none or the refresh token is no longer accepted.
+    async fn authenticate(&self, stale: Option<Session>) -> Result<Session, Error> {
+        if let Some(stale) = stale
+            && let Ok(session) = auth::refresh(&self.http, &self.config, stale).await
+        {
+            return Ok(session);
+        }
+        auth::sign_in(&self.http, &self.config).await
+    }
+}
+
+/// Every module that has offers, named from the top-level `modules` list.
+fn modules(frontend: &wire::Frontend) -> Vec<Module> {
+    let name_of = |module_id: &str| {
+        frontend
+            .modules
+            .get()
+            .into_iter()
+            .flatten()
+            .filter_map(wire::Lenient::get)
+            .find(|module| {
+                let id = module.id.get().or(module.module_id.get());
+                id.is_some_and(|id| id == module_id)
+            })
+            .and_then(|module| module.name.get().cloned())
+    };
+
+    frontend
+        .offers
+        .keys()
+        .map(|module_id| Module {
+            name: name_of(module_id).unwrap_or_else(|| module_id.clone()),
+            module_id: module_id.clone(),
+        })
+        .collect()
+}
+
+fn select_module(mut available: Vec<Module>, requested: Option<&str>) -> Result<Module, Error> {
+    let position = match requested {
+        Some(requested) => available
+            .iter()
+            .position(|module| module.module_id == requested)
+            .ok_or_else(|| requested.to_owned()),
+        None if available.len() == 1 => Ok(0),
+        None => return Err(Error::NoModuleSelected { available }),
+    };
+    match position {
+        Ok(position) => Ok(available.swap_remove(position)),
+        Err(requested) => Err(Error::UnknownModule {
+            requested,
+            available,
+        }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fixture() -> wire::Frontend {
+        serde_json::from_str(include_str!("../../tests/fixtures/frontend.json")).unwrap()
+    }
+
+    fn module(module_id: &str, name: &str) -> Module {
+        Module {
+            module_id: module_id.to_owned(),
+            name: name.to_owned(),
+        }
+    }
+
+    #[test]
+    fn names_modules_from_either_id_field() {
+        assert_eq!(
+            modules(&fixture()),
+            [module("mod-cafe", "Café"), module("mod-hq", "HQ Canteen")]
+        );
+    }
+
+    #[test]
+    fn unnamed_modules_fall_back_to_their_id() {
+        let frontend: wire::Frontend =
+            serde_json::from_str(r#"{ "offers": { "abc": {} } }"#).unwrap();
+        assert_eq!(modules(&frontend), [module("abc", "abc")]);
+    }
+
+    #[test]
+    fn selects_the_requested_module() {
+        let selected = select_module(modules(&fixture()), Some("mod-hq")).unwrap();
+        assert_eq!(selected, module("mod-hq", "HQ Canteen"));
+    }
+
+    #[test]
+    fn selects_the_only_module_when_none_is_requested() {
+        let only = vec![module("solo", "Solo")];
+        assert_eq!(select_module(only, None).unwrap().module_id, "solo");
+    }
+
+    #[test]
+    fn explains_how_to_choose_between_modules() {
+        let error = select_module(modules(&fixture()), None).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "no module selected; pass module_id or set KANPLA_MODULE_ID. \
+             Available modules: mod-cafe (\"Café\"), mod-hq (\"HQ Canteen\")"
+        );
+
+        let error = select_module(modules(&fixture()), Some("nope")).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .starts_with("module \"nope\" is not available")
+        );
+    }
+}

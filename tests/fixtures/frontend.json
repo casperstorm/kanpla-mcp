@@ -1,0 +1,76 @@
+{
+  "modules": [
+    { "id": "mod-hq", "name": "HQ Canteen" },
+    { "moduleId": "mod-cafe", "name": "Café" },
+    { "id": 17, "name": "ignored: id is not a string" }
+  ],
+  "offers": {
+    "mod-hq": {
+      "items": [
+        {
+          "name": "Main dish",
+          "nutrition": { "servingSize": 350 },
+          "dates": {
+            "1792108800": {
+              "available": true,
+              "menu": {
+                "name": "Fried calamares",
+                "description": "With sweet potato fries",
+                "allergens": {
+                  "molluscs": true,
+                  "wheat": true,
+                  "wheat:rye": true,
+                  "milk": true,
+                  "egg": false
+                },
+                "nutrition": {
+                  "servingSize": 400,
+                  "servingBasis": "100g",
+                  "energy": 175,
+                  "protein": 5.9,
+                  "fat": 10.4,
+                  "carbohydrates": 14.6,
+                  "fibre": 1.3,
+                  "salt": 0.89
+                }
+              }
+            },
+            "1792195200": {
+              "available": true,
+              "menu": {
+                "name": "Lasagne",
+                "nutrition": { "servingBasis": "100g", "energy": 150 }
+              }
+            },
+            "1792281600": { "available": true },
+            "1792368000": {
+              "available": false,
+              "menu": { "name": "Sold out special" }
+            },
+            "not-a-timestamp": { "menu": { "name": "Ignored" } }
+          }
+        },
+        {
+          "name": "Soup",
+          "dates": {
+            "1792108800": {
+              "menu": {
+                "name": "Tomato soup",
+                "description": "",
+                "nutrition": { "servingBasis": "portion", "energy": 90 }
+              }
+            }
+          }
+        },
+        "not an item",
+        {
+          "name": "Drinks",
+          "dates": {
+            "1792108800": { "available": true, "menu": { "name": "Sparkling water" } }
+          }
+        }
+      ]
+    },
+    "mod-cafe": { "items": [] }
+  }
+}
